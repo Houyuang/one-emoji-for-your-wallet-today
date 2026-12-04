@@ -1,28 +1,34 @@
-// One emoji for your wallet today — entry program.
+// One emoji for your wallet today — Node 22 entry program.
 //
-// This tiny program delivers the bounty entry: it loads the
-// neighbouring entry.txt file and writes its bytes to stdout
-// exactly as stored, with no extra framing or decoration.
+// Purpose: output the contents of entry.txt without changing a
+// single byte. The file sits beside this script, so we resolve its
+// location from this module's own URL rather than trusting the
+// caller's working directory — the program behaves the same no
+// matter where it is invoked from.
 
-import { dirname, fromFileUrl, join } from "jsr:@std/path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-/** Resolve the path of entry.txt sitting next to this script. */
-function entryFilePath(): string {
-  const scriptDir = dirname(fromFileUrl(import.meta.url));
-  return join(scriptDir, "entry.txt");
+// Work out the folder that holds this script, then point at the
+// entry file that lives in that same folder.
+const scriptFolder = dirname(fileURLToPath(import.meta.url));
+const entryPath = join(scriptFolder, "entry.txt");
+
+let payload: Buffer;
+
+try {
+  // Pull the file in as raw bytes so nothing gets re-encoded,
+  // trimmed, or otherwise altered along the way.
+  payload = readFileSync(entryPath);
+} catch (error) {
+  // Keep stdout clean on failure: explain on stderr, exit nonzero,
+  // so a caller can tell a failed run apart from a successful one.
+  const detail = error instanceof Error ? error.message : String(error);
+  console.error(`Unable to read the entry file at ${entryPath}: ${detail}`);
+  process.exit(1);
 }
 
-/** Read the entry file, reporting a friendly error if it is absent. */
-async function loadEntryBytes(): Promise<Uint8Array> {
-  const path = entryFilePath();
-  try {
-    return await Deno.readFile(path);
-  } catch {
-    console.error(`error: could not read the entry file at ${path}`);
-    Deno.exit(1);
-  }
-}
-
-// Emit the entry verbatim — stdout carries the emoji and nothing else.
-const entryBytes = await loadEntryBytes();
-Deno.stdout.writeSync(entryBytes);
+// Send the bytes straight to stdout — no trailing newline added,
+// no banner, no extra output of any kind.
+process.stdout.write(payload);
