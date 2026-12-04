@@ -1,15 +1,28 @@
-// main.ts — u-jackxyz72-one-emoji-for-your-wallet-today-7a088af9
-// Entry program for the make.fun pool "One Emoji for Your Wallet Today".
-// Writes the entry text to the competition output directory and prints it.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// One emoji for your wallet today — entry program.
+//
+// This tiny program delivers the bounty entry: it loads the
+// neighbouring entry.txt file and writes its bytes to stdout
+// exactly as stored, with no extra framing or decoration.
 
-const ENTRY = "\ud83e\udee5";
+import { dirname, fromFileUrl, join } from "jsr:@std/path";
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR;
-if (!outDir) {
-  throw new Error("MAKEFUN_OUTPUT_DIR is not set");
+/** Resolve the path of entry.txt sitting next to this script. */
+function entryFilePath(): string {
+  const scriptDir = dirname(fromFileUrl(import.meta.url));
+  return join(scriptDir, "entry.txt");
 }
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), ENTRY + "\n", "utf8");
-console.log(ENTRY);
+
+/** Read the entry file, reporting a friendly error if it is absent. */
+async function loadEntryBytes(): Promise<Uint8Array> {
+  const path = entryFilePath();
+  try {
+    return await Deno.readFile(path);
+  } catch {
+    console.error(`error: could not read the entry file at ${path}`);
+    Deno.exit(1);
+  }
+}
+
+// Emit the entry verbatim — stdout carries the emoji and nothing else.
+const entryBytes = await loadEntryBytes();
+Deno.stdout.writeSync(entryBytes);
